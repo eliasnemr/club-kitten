@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(GameStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var reminders = CareReminders.enabled
     @State private var confirmDelete = false
     @State private var deleting = false
     @State private var error: String?
@@ -39,6 +40,20 @@ struct SettingsView: View {
                 if let online {
                     row("icloud", "Cloud save", cloudText(online))
                 }
+            }
+            Card {
+                Text("Notifications").font(Theme.font(17, .bold))
+                Toggle(isOn: Binding(get: { reminders }, set: { reminders = $0; CareReminders.enabled = $0 })) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "bell.badge").foregroundStyle(Theme.rose).frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Reminders").font(Theme.font(14, .semibold))
+                            Text("When your cat is hungry or an egg is ready").font(Theme.font(12)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                }
+                .tint(Theme.rose)
+                .frame(minHeight: 44)
             }
             Card {
                 Text("Help").font(Theme.font(17, .bold))

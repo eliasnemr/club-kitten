@@ -29,6 +29,10 @@ struct SaveData: Codable {
     var hotelGuests = 0
     /// Kitty match difficulty: goes up by one with every cleared board.
     var matchLevel = 1
+    /// Hunger and happiness per cat (keyed by cat id). Only the selected cat's meters drain.
+    var care: [String: CatCare] = [:]
+    /// Whether the player has fed a cat before (used to ask for reminder permission once).
+    var hasFed = false
 
     init() {}
 
@@ -65,6 +69,8 @@ struct SaveData: Codable {
         saveVersion = try c.decodeIfPresent(Int.self, forKey: .saveVersion) ?? 0
         hotelGuests = try c.decodeIfPresent(Int.self, forKey: .hotelGuests) ?? 0
         matchLevel = max(1, try c.decodeIfPresent(Int.self, forKey: .matchLevel) ?? 1)
+        care = ((try? c.decodeIfPresent([String: CatCare].self, forKey: .care)) ?? nil) ?? [:]
+        hasFed = try c.decodeIfPresent(Bool.self, forKey: .hasFed) ?? false
     }
 }
 
@@ -181,6 +187,7 @@ final class GameStore {
 
     func tick() {
         now = Date()
+        if let id = activeCat?.id, data.care[id.uuidString] == nil { startCare(id) }
         if data.energy < Self.maxEnergy {
             let gained = Int(now.timeIntervalSince(data.energyStamp) / Self.energyRegenSeconds)
             if gained > 0 {
@@ -220,6 +227,7 @@ final class GameStore {
 
     /// Counts progress toward today's challenges.
     func record(_ kind: ChallengeKind, amount: Int = 1) {
+        if kind == .visitFriend || kind == .playdate, let id = activeCat?.id { cheer(id, by: 10) }
         refreshChallenges()
         var changed = false
         for i in data.challenges.indices where data.challenges[i].kind == kind && !data.challenges[i].claimed {
@@ -249,7 +257,9 @@ final class GameStore {
     // MARK: Cats
 
     func setActive(_ id: UUID) {
+        if let old = activeCat?.id, old != id { freezeCare(old) }
         data.activeCatID = id
+        startCare(id)
         save()
     }
 
@@ -259,8 +269,14 @@ final class GameStore {
         save()
     }
 
-    func grow(_ id: UUID, xp: Int) -> GrowthReport? {
+    func grow(_ id: UUID, xp baseXP: Int) -> GrowthReport? {
         guard let i = data.cats.firstIndex(where: { $0.id == id }) else { return nil }
+        // A well-cared-for cat learns faster; a hungry or lonely one slower. Playing cheers it up.
+        var xp = baseXP
+        if id == activeCat?.id {
+            xp = max(1, Int((Double(baseXP) * careMood(careFor(id)).xpMultiplier).rounded()))
+            cheer(id, by: 10)
+        }
         let old = data.cats[i].stage
         let levels = data.cats[i].gainXP(xp)
         save()
@@ -680,6 +696,20 @@ final class GameStore {
     // MARK: Persistence
 
     var saveVersion: Int { data.saveVersion }
+
+    /// Care meters are written from Care.swift.
+    func writeCare(_ id: UUID, _ c: CatCare, persist: Bool = true) {
+        data.care[id.uuidString] = c
+        if persist { save() }
+    }
+
+    /// Returns true the first time the player feeds a cat.
+    func markFirstFeed() -> Bool {
+        guard !data.hasFed else { return false }
+        data.hasFed = true
+        save()
+        return true
+    }
 
     private func save() {
         data.saveVersion += 1

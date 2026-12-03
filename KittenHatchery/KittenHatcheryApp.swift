@@ -26,6 +26,7 @@ struct RootView: View {
         @Bindable var store = store
         TabView(selection: $store.tab) {
             DenView().tabItem { Label("Den", systemImage: "house.fill") }.tag(Tab.den)
+                .badge(store.activeNeedsCare ? "!" : nil)
             HatcheryView().tabItem { Label("Eggs", systemImage: "oval.portrait.fill") }.tag(Tab.eggs)
             PlayView().tabItem { Label("Play", systemImage: "gamecontroller.fill") }.tag(Tab.play)
             CollectionView().tabItem { Label("Cats", systemImage: "square.grid.2x2.fill") }.tag(Tab.cats)
@@ -71,7 +72,9 @@ struct RootView: View {
                 // Send the latest save and lounge before the app is suspended.
                 store.online?.flushSave()
                 store.online?.pushProfile(now: true)
+                CareReminders.reschedule(store)
             case .active:
+                CareReminders.clear()
                 Task { await store.online?.becameActive() }
             default:
                 break
@@ -112,6 +115,7 @@ extension RootView {
             store.pendingHatch = (cat, cat.rarity)
         }
         if args.contains("-visitor") { store.forceVisitor() }
+        if args.contains("-careLow"), let id = store.activeCat?.id { store.devSetCare(id, fullness: 18, joy: 40) }
         if let i = args.firstIndex(of: "-addCoins"), i + 1 < args.count, let n = Int(args[i + 1]) { store.addCoins(n) }
         if let i = args.firstIndex(of: "-active"), i + 1 < args.count,
            let cat = store.cats.first(where: { $0.kind.rawValue == args[i + 1] }) {

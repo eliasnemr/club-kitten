@@ -15,6 +15,7 @@ struct DenView: View {
                     settingsButton
                 }
                 stage(cat)
+                CareCard(cat: cat)
                 stats(cat)
                 actions(cat)
                 CloudSaveBadge()
@@ -64,6 +65,19 @@ struct DenView: View {
                     Tag(text: cat.kind.title, color: cat.rarity.color).background(Capsule().fill(.white))
                 }
                 .padding(12)
+            }
+            .overlay(alignment: .topTrailing) {
+                let mood = store.careMood(store.careFor(cat.id))
+                if mood.needsHelp {
+                    Text(mood == .lonely ? "💕" : "🥛")
+                        .font(.system(size: 26))
+                        .frame(width: 50, height: 50)
+                        .background(Circle().fill(.white))
+                        .shadow(color: .black.opacity(0.1), radius: 4, y: 2)
+                        .padding(12)
+                        .phaseAnimator([false, true]) { v, up in v.offset(y: up ? -4 : 0) } animation: { _ in .easeInOut(duration: 0.8) }
+                        .accessibilityLabel(mood.title)
+                }
             }
             .overlay(alignment: .bottom) {
                 Text("Tap to pet").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
@@ -118,7 +132,7 @@ struct DenView: View {
 
     private func pet() {
         Haptics.tap(.soft)
-        store.record(.petCats)
+        store.pet()
         hearts.append(FloatingHeart(x: .random(in: -60...60)))
         if hearts.count > 8 { hearts.removeFirst() }
         withAnimation(.spring(response: 0.2, dampingFraction: 0.4)) { squish = true }

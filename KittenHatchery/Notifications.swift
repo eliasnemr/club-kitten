@@ -78,6 +78,12 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate {
         case "arena":
             store.tab = .play
             store.showArena = true
+        case "care":
+            store.tab = .den
+        case "egg":
+            store.tab = .eggs
+        case "challenges":
+            store.tab = .play
         default:
             break
         }
